@@ -10,9 +10,11 @@
  * for everyone else. This ceiling exists to protect availability for
  * legitimate users, not to cap spend — the model itself is free to run.
  *
- * Backed by Upstash Redis when UPSTASH_REDIS_REST_URL /
- * UPSTASH_REDIS_REST_TOKEN are set (durable, shared across serverless
- * instances). Falls back to an in-memory limiter otherwise — a soft speed
+ * Backed by Upstash Redis when either UPSTASH_REDIS_REST_URL /
+ * UPSTASH_REDIS_REST_TOKEN (Upstash's own naming) or KV_REST_API_URL /
+ * KV_REST_API_TOKEN (Vercel's "Upstash for Redis" marketplace integration
+ * names them this way) are set — durable, shared across serverless
+ * instances. Falls back to an in-memory limiter otherwise — a soft speed
  * bump that resets on cold start, fine for local dev or before Upstash is
  * configured, not a hard guarantee in production.
  */
@@ -27,11 +29,14 @@ const MAX_REQUESTS_PER_CALLER = 10;
 // worst-case abuse against the shared Groq quota in a single day.
 const GLOBAL_DAILY_LIMIT = 2000;
 
+const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+
 const redis =
-  process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
+  REDIS_URL && REDIS_TOKEN
     ? new Redis({
-        url: process.env.UPSTASH_REDIS_REST_URL,
-        token: process.env.UPSTASH_REDIS_REST_TOKEN,
+        url: REDIS_URL,
+        token: REDIS_TOKEN,
       })
     : null;
 
