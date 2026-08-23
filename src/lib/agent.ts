@@ -195,7 +195,14 @@ const PRESENT_FINDINGS_TOOL = {
         transcribedItems: { type: "array", items: { type: "string" } },
         actionPlan: { type: "string" },
       },
-      required: ["vehicle", "mileage", "scheduleSource", "exactMatch", "items", "quoteVerdicts", "summary"],
+      // quoteVerdicts intentionally NOT required: openai/gpt-oss-120b (unlike
+      // the previous model) omits the field entirely rather than emitting an
+      // empty array when there's no quote to audit, and Groq validates tool
+      // call arguments against this schema server-side — a required-but-
+      // omitted field there means the whole API call 400s before this code
+      // ever runs, not just a missing property to patch up downstream.
+      // Confirmed live in production. Default to [] below instead.
+      required: ["vehicle", "mileage", "scheduleSource", "exactMatch", "items", "summary"],
     },
   },
 };
@@ -728,6 +735,13 @@ export async function* runAgent(
         const rawFindings = args as Omit<Findings, "exactMatch"> & { exactMatch: boolean | string };
         if (typeof rawFindings.exactMatch === "string") {
           rawFindings.exactMatch = rawFindings.exactMatch.trim().toLowerCase() === "true";
+        }
+        // quoteVerdicts is optional in the tool schema (see PRESENT_FINDINGS_TOOL
+        // comment) — the model omits it entirely when there's no quote, rather
+        // than emitting []. Normalize here so every downstream consumer can keep
+        // assuming an array.
+        if (!Array.isArray(rawFindings.quoteVerdicts)) {
+          rawFindings.quoteVerdicts = [];
         }
         const findings = enforceSafetyPriority(
           applyDiyFlags(
