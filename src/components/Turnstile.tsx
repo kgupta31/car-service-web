@@ -8,7 +8,12 @@ declare global {
     turnstile?: {
       render: (
         container: HTMLElement,
-        options: { sitekey: string; callback: (token: string) => void; "error-callback"?: () => void }
+        options: {
+          sitekey: string;
+          callback: (token: string) => void;
+          "error-callback"?: () => void;
+          size?: "normal" | "flexible" | "compact";
+        }
       ) => string;
       reset: (widgetId?: string) => void;
     };
@@ -35,6 +40,7 @@ export function Turnstile({ onToken }: { onToken: (token: string) => void }) {
         sitekey: SITE_KEY as string,
         callback: onToken,
         "error-callback": () => onToken(""),
+        size: "flexible",
       });
     }
 
@@ -56,7 +62,7 @@ export function Turnstile({ onToken }: { onToken: (token: string) => void }) {
   return (
     <>
       <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" strategy="lazyOnload" />
-      <div ref={containerRef} className="mt-3" />
+      <div ref={containerRef} className="mt-3 w-full max-w-full overflow-hidden" />
     </>
   );
 }
