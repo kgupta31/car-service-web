@@ -36,11 +36,16 @@ export function Turnstile({ onToken }: { onToken: (token: string) => void }) {
 
     function render() {
       if (!containerRef.current || !window.turnstile || widgetIdRef.current) return;
+      // "flexible" still enforces a ~300px min-width and won't shrink past
+      // it, so on narrow phones it doesn't fit — fall back to "compact"
+      // (min-width ~130px) rather than let it get clipped or overflow.
+      const containerWidth = containerRef.current.getBoundingClientRect().width;
+      const size = containerWidth < 300 ? "compact" : "flexible";
       widgetIdRef.current = window.turnstile.render(containerRef.current, {
         sitekey: SITE_KEY as string,
         callback: onToken,
         "error-callback": () => onToken(""),
-        size: "flexible",
+        size,
       });
     }
 
@@ -62,7 +67,7 @@ export function Turnstile({ onToken }: { onToken: (token: string) => void }) {
   return (
     <>
       <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" strategy="lazyOnload" />
-      <div ref={containerRef} className="mt-3 w-full max-w-full overflow-hidden" />
+      <div ref={containerRef} className="mt-3 w-full max-w-full overflow-x-auto" />
     </>
   );
 }
