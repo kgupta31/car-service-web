@@ -444,12 +444,12 @@ export default function AgentConsole() {
           </div>
 
           <div className="sm:col-span-2 min-w-0">
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-2">
               <label className="flex items-center gap-2 text-sm font-medium text-white/70">
                 <FileText className="size-4 text-accent" />
                 Dealer / shop quote <span className="text-white/30 font-normal">(optional)</span>
               </label>
-              <div className="flex rounded-lg border border-white/10 overflow-hidden text-[11px]">
+              <div className="flex self-start rounded-lg border border-white/10 overflow-hidden text-[11px]">
                 <button
                   type="button"
                   onClick={() => {
