@@ -4,7 +4,7 @@ import { SITE_TITLE } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: `Privacy Policy — ${SITE_TITLE}`,
-  description: "How ServiceAudit Agent handles your data — no accounts, no server-side database, nothing sold or shared.",
+  description: "How ServiceAudit Agent handles your data — no accounts, your audit details aren't stored, nothing sold or shared.",
 };
 
 export default function PrivacyPage() {
@@ -18,14 +18,14 @@ export default function PrivacyPage() {
         </Link>
 
         <h1 className="mt-6 text-3xl font-semibold tracking-tight">Privacy Policy</h1>
-        <p className="mt-2 text-sm text-white/40">Last updated: August 2026</p>
+        <p className="mt-2 text-sm text-white/40">Last updated: December 2026</p>
 
         <div className="mt-8 space-y-8 text-white/70 leading-relaxed">
           <section>
             <h2 className="text-lg font-semibold text-white/90 mb-2">The short version</h2>
             <p>
-              ServiceAudit Agent has no user accounts, no server-side database, and doesn&apos;t sell or
-              share your data with anyone. Everything you enter is used only to generate your maintenance
+              ServiceAudit Agent has no user accounts, doesn&apos;t store your audit details, and doesn&apos;t
+              sell or share your data with anyone. Everything you enter is used only to generate your maintenance
               audit, and anything worth keeping (your audit history) is stored locally in your own
               browser — never on our servers.
             </p>
@@ -66,6 +66,15 @@ export default function PrivacyPage() {
               This site uses Vercel Web Analytics, which is cookie-free and reports aggregated,
               anonymous usage counts (e.g. page views) — it does not track you individually or across
               other sites.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-semibold text-white/90 mb-2">Usage counts</h2>
+            <p>
+              We keep daily totals of completed audits, how many included a quote, and the yes/no
+              answers to &quot;Was this useful?&quot;. These totals contain nothing about you or your
+              vehicle. Separately, your IP address may be held briefly to limit abuse.
             </p>
           </section>
 

@@ -31,6 +31,7 @@ import { kmToMiles, milesToKm, convertMilesInfoToKm } from "@/lib/units";
 import { compressImageToDataUrl } from "@/lib/image";
 import { encodeFindings, decodeFindings } from "@/lib/share";
 import { VehicleIcon } from "@/components/VehicleIcon";
+import { FeedbackPrompt } from "@/components/FeedbackPrompt";
 import { FollowupChat } from "@/components/FollowupChat";
 import { PastAuditsList } from "@/components/PastAuditsList";
 import { Turnstile } from "@/components/Turnstile";
@@ -1053,6 +1054,9 @@ function ResultsView({
           })}
         </div>
       </div>
+
+      {/* Not on shared links: that viewer didn't run this audit. */}
+      {!isSharedView && <FeedbackPrompt />}
 
       <FollowupChat findings={findings} />
     </motion.div>
