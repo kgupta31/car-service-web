@@ -5,6 +5,7 @@ import type { QuoteItemInput } from "@/lib/types";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { isTrustedOrigin } from "@/lib/originCheck";
 import { verifyTurnstile } from "@/lib/turnstile";
+import { recordAuditCompleted } from "@/lib/stats";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -271,6 +272,10 @@ export async function POST(req: NextRequest) {
           quoteItems
         )) {
           send(event);
+          // After send, so counting never delays the result the user sees.
+          if (event.type === "final") {
+            await recordAuditCompleted({ hasQuote: quoteItems.length > 0 });
+          }
         }
       } catch (e) {
         send({ type: "error", message: toUserFacingError(e, "route") });

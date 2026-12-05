@@ -58,6 +58,17 @@ const globalDailyLimiter = redis
     })
   : null;
 
+// Feedback clicks get their own per-caller limit and never touch the global
+// daily ceiling, which exists to protect the Groq quota.
+const feedbackLimiter = redis
+  ? new Ratelimit({
+      redis,
+      limiter: Ratelimit.slidingWindow(MAX_REQUESTS_PER_CALLER, `${WINDOW_SECONDS} s`),
+      prefix: "ratelimit:feedback",
+      analytics: false,
+    })
+  : null;
+
 // --- In-memory fallback (used only when Upstash isn't configured) ---
 
 const WINDOW_MS = WINDOW_SECONDS * 1_000;
@@ -131,4 +142,9 @@ export async function checkRateLimit(key: string): Promise<{ limited: boolean; r
   const caller = checkCallerLimitInMemory(key);
   if (caller.limited) return caller;
   return checkGlobalDailyLimitInMemory();
+}
+
+export async function checkFeedbackRateLimit(key: string): Promise<boolean> {
+  if (feedbackLimiter) return !(await feedbackLimiter.limit(key)).success;
+  return checkCallerLimitInMemory(`feedback:${key}`).limited;
 }
