@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { recordAuditCompleted, recordFeedback, type StatsStore } from "@/lib/stats";
+import { keepAlive, recordAuditCompleted, recordFeedback, type StatsStore } from "@/lib/stats";
 
 function memoryStore() {
   const data: Record<string, Record<string, number>> = {};
@@ -71,5 +71,19 @@ describe("recordFeedback", () => {
       "stats:production:useful_yes": { "2026-12-05": 1 },
       "stats:production:useful_no": { "2026-12-05": 2 },
     });
+  });
+});
+
+describe("keepAlive", () => {
+  it("performs a real write stamped with the time", async () => {
+    const writes: unknown[][] = [];
+    const store = { set: async (key: string, value: string) => writes.push([key, value]) };
+    await expect(keepAlive(store, day)).resolves.toBe(true);
+    expect(writes).toEqual([["stats:production:keepalive", "2026-12-05T23:30:00.000Z"]]);
+  });
+
+  it("reports false when the database is unreachable or not configured", async () => {
+    await expect(keepAlive({ set: () => Promise.reject(new Error("down")) }, day)).resolves.toBe(false);
+    await expect(keepAlive(null, day)).resolves.toBe(false);
   });
 });

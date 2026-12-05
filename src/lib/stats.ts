@@ -10,24 +10,22 @@ import { Redis } from "@upstash/redis";
 
 export type StatsStore = { hincrby(key: string, field: string, by: number): Promise<unknown> };
 
+type KeepAliveStore = { set(key: string, value: string): Promise<unknown> };
+
 const WRITE_TIMEOUT_MS = 1500;
 
 const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
 const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
-const defaultStore: StatsStore | null = url && token ? new Redis({ url, token }) : null;
+const defaultStore = url && token ? new Redis({ url, token }) : null;
+
+const keyPrefix = () => `stats:${process.env.VERCEL_ENV || "development"}`;
 
 // Never throws and never hangs: counting must not break or stall an audit.
-async function increment(names: string[], store: StatsStore | null, now: Date): Promise<boolean> {
-  console.log(`[stats] ${names.join(" ")}`);
-  if (!store) return false;
-
-  const prefix = `stats:${process.env.VERCEL_ENV || "development"}`;
-  const day = now.toISOString().slice(0, 10);
+async function attempt(write: () => Promise<unknown>): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-
   try {
     await Promise.race([
-      Promise.all(names.map((name) => store.hincrby(`${prefix}:${name}`, day, 1))),
+      write(),
       new Promise((_, reject) => {
         timer = setTimeout(() => reject(new Error("timed out")), WRITE_TIMEOUT_MS);
       }),
@@ -39,6 +37,23 @@ async function increment(names: string[], store: StatsStore | null, now: Date): 
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function increment(names: string[], store: StatsStore | null, now: Date): Promise<boolean> {
+  console.log(`[stats] ${names.join(" ")}`);
+  if (!store) return false;
+
+  const day = now.toISOString().slice(0, 10);
+  return attempt(() => Promise.all(names.map((name) => store.hincrby(`${keyPrefix()}:${name}`, day, 1))));
+}
+
+// Upstash archives free databases that sit unused, so a daily cron writes here.
+export async function keepAlive(
+  store: KeepAliveStore | null = defaultStore,
+  now: Date = new Date()
+): Promise<boolean> {
+  if (!store) return false;
+  return attempt(() => store.set(`${keyPrefix()}:keepalive`, now.toISOString()));
 }
 
 export function recordAuditCompleted(

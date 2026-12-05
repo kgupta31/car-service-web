@@ -17,6 +17,9 @@
  * instances. Falls back to an in-memory limiter otherwise — a soft speed
  * bump that resets on cold start, fine for local dev or before Upstash is
  * configured, not a hard guarantee in production.
+ *
+ * The same fallback applies if Redis is configured but unreachable: a limiter
+ * outage must not take the audit down with it.
  */
 
 import { Ratelimit } from "@upstash/ratelimit";
@@ -37,6 +40,9 @@ const redis =
     ? new Redis({
         url: REDIS_URL,
         token: REDIS_TOKEN,
+        // The default five retries stall every request for seconds when
+        // Redis is down.
+        retry: { retries: 1, backoff: () => 100 },
       })
     : null;
 
@@ -119,24 +125,32 @@ function checkGlobalDailyLimitInMemory(): { limited: boolean; retryAfterSeconds:
   return { limited: false, retryAfterSeconds: 0 };
 }
 
+function logRedisUnavailable(e: unknown): void {
+  console.error(`[ratelimit] Redis unavailable, using in-memory limits: ${(e as Error).message}`);
+}
+
 export async function checkRateLimit(key: string): Promise<{ limited: boolean; retryAfterSeconds: number }> {
   if (callerLimiter && globalDailyLimiter) {
-    const caller = await callerLimiter.limit(key);
-    if (!caller.success) {
-      return {
-        limited: true,
-        retryAfterSeconds: Math.max(1, Math.ceil((caller.reset - Date.now()) / 1000)),
-      };
-    }
+    try {
+      const caller = await callerLimiter.limit(key);
+      if (!caller.success) {
+        return {
+          limited: true,
+          retryAfterSeconds: Math.max(1, Math.ceil((caller.reset - Date.now()) / 1000)),
+        };
+      }
 
-    const global = await globalDailyLimiter.limit("global");
-    if (!global.success) {
-      return {
-        limited: true,
-        retryAfterSeconds: Math.max(1, Math.ceil((global.reset - Date.now()) / 1000)),
-      };
+      const global = await globalDailyLimiter.limit("global");
+      if (!global.success) {
+        return {
+          limited: true,
+          retryAfterSeconds: Math.max(1, Math.ceil((global.reset - Date.now()) / 1000)),
+        };
+      }
+      return { limited: false, retryAfterSeconds: 0 };
+    } catch (e) {
+      logRedisUnavailable(e);
     }
-    return { limited: false, retryAfterSeconds: 0 };
   }
 
   const caller = checkCallerLimitInMemory(key);
@@ -145,6 +159,12 @@ export async function checkRateLimit(key: string): Promise<{ limited: boolean; r
 }
 
 export async function checkFeedbackRateLimit(key: string): Promise<boolean> {
-  if (feedbackLimiter) return !(await feedbackLimiter.limit(key)).success;
+  if (feedbackLimiter) {
+    try {
+      return !(await feedbackLimiter.limit(key)).success;
+    } catch (e) {
+      logRedisUnavailable(e);
+    }
+  }
   return checkCallerLimitInMemory(`feedback:${key}`).limited;
 }
